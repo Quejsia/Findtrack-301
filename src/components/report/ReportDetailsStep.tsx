@@ -85,8 +85,6 @@ interface Props {
   setReportImage: (img: string) => void;
   reportTitle: string;
   setReportTitle: (t: string) => void;
-  reportLocation: string;
-  setReportLocation: (l: string) => void;
 }
 
 export const ReportDetailsStep: React.FC<Props> = ({
@@ -105,8 +103,6 @@ export const ReportDetailsStep: React.FC<Props> = ({
   setReportImage,
   reportTitle,
   setReportTitle,
-  reportLocation,
-  setReportLocation,
 }) => {
   const { t } = useTranslation();
   const [aiLoading, setAiLoading] = useState(false);
@@ -172,10 +168,6 @@ export const ReportDetailsStep: React.FC<Props> = ({
       if (!reportDesc.trim() && typeof data.description === 'string' && data.description.trim()) {
         setReportDesc(data.description.trim());
         filled.push('Description');
-      }
-      if (!reportLocation.trim() && typeof data.suggestedLocation === 'string' && data.suggestedLocation.trim()) {
-        setReportLocation(data.suggestedLocation.trim());
-        filled.push('Location');
       }
 
       if (filled.length > 0) {
@@ -316,7 +308,7 @@ export const ReportDetailsStep: React.FC<Props> = ({
                   )}
                 </button>
                 <p className="text-xs text-on-surface-variant">
-                  Only empty fields will be filled (Category, Description, and Title/Location from Step 1).
+                  Only empty fields will be filled (Category, Description, and Title from Step 1). Location must be entered manually.
                 </p>
 
                 {aiError && (

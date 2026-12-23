@@ -2496,8 +2496,6 @@ export default function App() {
                         setReportImageFile={setReportImageFile}
                         reportTitle={reportTitle}
                         setReportTitle={setReportTitle}
-                        reportLocation={reportLocation}
-                        setReportLocation={setReportLocation}
                       />
                     </div>
                     )}
