@@ -76,7 +76,7 @@ app.post('/api/analyze-image', apiLimiter, requireAuth, async (req, res) => {
     const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
     if (!ALLOWED_TYPES.includes(mimeType)) return void res.status(400).json({ error: 'Invalid image type.' });
     const response = await getGeminiClient().models.generateContent({
-      model: 'gemini-2.0-flash',
+      model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
       contents: { parts: [{ inlineData: { mimeType, data: imageBase64 } }, { text: `Analyze this image of a lost or found item. Extract details to auto-classify it for a Lost & Found tracker app. Return a structured representation containing: 1. a clean, descriptive title. 2. category (must be one of: "electronics", "keys", "wallet", "documents", "clothing", "jewelry", "bags", "others"). 3. a detailed physical description listing colors, distinguishing marks, brand labels, textures, shapes. 4. suggestedLocation (where such an item is commonly lost or found based on visual clues, or default to general guess).` }] },
       config: {
         responseMimeType: 'application/json',
@@ -121,7 +121,7 @@ app.post('/api/ai-matchmaker', apiLimiter, requireAuth, async (req, res) => {
     const targetForAI = { id: targetDoc.id, title: target?.title, category: target?.category, description: target?.description, location: target?.location, date: target?.date, type: target?.type };
     const prompt = `You are the FindTrack lost-and-found matching engine. Compare this authorized target item against the supplied opposite-type candidates. Return only candidate IDs that are plausible matches with confidence >=35. Never invent IDs. Target: ${JSON.stringify(targetForAI)} Candidates: ${JSON.stringify(candidates)} Return matches with itemId, confidenceScore (0-100), and matchReason (max 2 sentences).`;
     const response = await getGeminiClient().models.generateContent({
-      model: 'gemini-2.0-flash',
+      model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
       contents: prompt,
       config: { responseMimeType: 'application/json', responseSchema: { type: Type.OBJECT, properties: { matches: { type: Type.ARRAY, items: { type: Type.OBJECT, properties: { itemId: { type: Type.STRING }, confidenceScore: { type: Type.INTEGER }, matchReason: { type: Type.STRING } }, required: ['itemId', 'confidenceScore', 'matchReason'] } } }, required: ['matches'] } }
     });
@@ -171,7 +171,7 @@ app.post('/api/verify-claim', apiLimiter, requireAuth, async (req, res) => {
     const secretAnswer = secretDoc.exists ? secretDoc.data()?.securityAnswer : null;
     const securityQuestion = itemData?.securityQuestion || '';
     if (typeof secretAnswer !== 'string' || !secretAnswer.trim()) return void res.status(409).json({ error: 'No private verification answer is configured. Manual verification is required.' });
-    const response = await getGeminiClient().models.generateContent({ model: 'gemini-2.0-flash', contents: [{ role: 'user', parts: [{ text: `You are a verification engine for a Lost and Found system. Determine whether the claimant answer reasonably matches the owner's expected answer. Allow reasonable typos, phrasing differences, or synonyms, but reject gibberish or contradictions. Owner's Secret Question: ${securityQuestion || 'N/A'} Owner's Expected Answer: ${secretAnswer} Claimant's Answer: ${claimerAnswer.trim()}` }] }], config: { responseMimeType: 'application/json', responseSchema: { type: Type.OBJECT, properties: { match: { type: Type.BOOLEAN }, reason: { type: Type.STRING } }, required: ['match', 'reason'] } } });
+    const response = await getGeminiClient().models.generateContent({ model: process.env.GEMINI_MODEL || 'gemini-3.8-flash', contents: [{ role: 'user', parts: [{ text: `You are a verification engine for a Lost and Found system. Determine whether the claimant answer reasonably matches the owner's expected answer. Allow reasonable typos, phrasing differences, or synonyms, but reject gibberish or contradictions. Owner's Secret Question: ${securityQuestion || 'N/A'} Owner's Expected Answer: ${secretAnswer} Claimant's Answer: ${claimerAnswer.trim()}` }] }], config: { responseMimeType: 'application/json', responseSchema: { type: Type.OBJECT, properties: { match: { type: Type.BOOLEAN }, reason: { type: Type.STRING } }, required: ['match', 'reason'] } } });
     if (!response.text) throw new Error('No output from Gemini');
     const parsed = JSON.parse(response.text.trim());
     const match = parsed.match === true;

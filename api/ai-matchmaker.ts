@@ -96,6 +96,37 @@ async function authenticate(req: any, res: any) {
   }
 }
 
+// Per-account rate limit kept in Firestore (collection "rateLimits", Admin SDK only; clients
+// cannot read or write it). Vercel functions share no memory, so a counter in memory would not work.
+// If Firestore itself fails we let the request through rather than lock everyone out.
+async function limitOrReject(res: any, uid: string, bucket: string, max: number, windowMs: number): Promise<boolean> {
+  try {
+    const db = getFirestore();
+    const ref = db.collection('rateLimits').doc(`${uid}_${bucket}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 200));
+    const result = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const now = Date.now();
+      const d = snap.data();
+      if (!d || now - d.windowStart >= windowMs) {
+        tx.set(ref, { count: 1, windowStart: now });
+        return { ok: true, retryAfterSec: 0 };
+      }
+      if (d.count >= max) return { ok: false, retryAfterSec: Math.ceil((d.windowStart + windowMs - now) / 1000) };
+      tx.update(ref, { count: d.count + 1 });
+      return { ok: true, retryAfterSec: 0 };
+    });
+    if (!result.ok) {
+      res.setHeader('Retry-After', String(result.retryAfterSec));
+      res.status(429).json({ error: `Too many requests. Please try again in ${Math.max(1, Math.ceil(result.retryAfterSec / 60))} minute(s).` });
+      return false;
+    }
+  } catch (err) {
+    console.error('Rate limit check failed (allowing request):', err);
+  }
+  return true;
+}
+
+
 export default async function handler(req: any, res: any) {
   res.setHeader('Cache-Control', 'no-store');
 
@@ -108,6 +139,7 @@ export default async function handler(req: any, res: any) {
 
   const user = await authenticate(req, res);
   if (!user) return;
+  if (!(await limitOrReject(res, user.uid, 'ai-match', 20, 60 * 60 * 1000))) return;
 
   try {
     const { itemId, candidateIds } = req.body || {};
@@ -186,7 +218,7 @@ export default async function handler(req: any, res: any) {
     )} Return matches with itemId, confidenceScore (0-100), and matchReason (max 2 sentences).`;
 
     const response = await getGeminiClient().models.generateContent({
-      model: 'gemini-2.0-flash',
+      model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
