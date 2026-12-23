@@ -36,6 +36,9 @@ export async function submitClaim(
     /* non-JSON error body */
   }
   if (!response.ok && response.status !== 409) {
+    if (response.status === 503) {
+      throw new Error(data?.error || 'AI is busy, please try again in a minute');
+    }
     throw new Error(data?.error || `Claim request failed (${response.status}).`);
   }
   return {

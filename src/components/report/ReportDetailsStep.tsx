@@ -149,6 +149,9 @@ export const ReportDetailsStep: React.FC<Props> = ({
 
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
+        if (response.status === 503) {
+          throw new Error(data?.error || 'AI is busy, please try again in a minute');
+        }
         throw new Error(data?.error || 'Could not analyze this photo. Please try again or fill in details manually.');
       }
 

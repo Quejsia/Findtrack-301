@@ -68,6 +68,9 @@ export default function Matchmaker({ item, allOppositeItems, onResolveItem, user
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
+        if (response.status === 503) {
+          throw new Error(data?.error || 'AI is busy, please try again in a minute');
+        }
         throw new Error(data?.error || 'Could not compute similarity profile via Gemini.');
       }
       if (seq === requestSeqRef.current) {

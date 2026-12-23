@@ -127,6 +127,49 @@ async function limitOrReject(res: any, uid: string, bucket: string, max: number,
 }
 
 
+const AI_BUSY_MESSAGE = 'AI is busy, please try again in a minute';
+const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+
+function isRetryableGeminiError(err: any): boolean {
+  const status = err?.status ?? err?.statusCode ?? err?.error?.code;
+  if (status === 503 || status === 429) return true;
+  const msg = String(err?.message ?? '');
+  return /\b(503|429)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|rate limit/i.test(msg);
+}
+
+async function sleep(ms: number) {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function generateWithFallback(params: { contents: any; config: any }) {
+  const client = getGeminiClient();
+  const primaryModel = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+  const delays = [800, 1600];
+
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    try {
+      return await client.models.generateContent({ model: primaryModel, ...params });
+    } catch (err) {
+      if (!isRetryableGeminiError(err)) throw err;
+      if (attempt < delays.length) {
+        console.warn(`Gemini ${primaryModel} returned retryable error (attempt ${attempt + 1}); retrying in ${delays[attempt]}ms.`);
+        await sleep(delays[attempt]);
+      } else {
+        console.warn(`Gemini ${primaryModel} failed after retries; trying fallback ${FALLBACK_MODEL}.`);
+      }
+    }
+  }
+
+  try {
+    return await client.models.generateContent({ model: FALLBACK_MODEL, ...params });
+  } catch (fallbackErr) {
+    console.error(`Gemini fallback ${FALLBACK_MODEL} also failed:`, fallbackErr);
+    const busyErr = new Error(AI_BUSY_MESSAGE) as Error & { status?: number };
+    busyErr.status = 503;
+    throw busyErr;
+  }
+}
+
 export default async function handler(req: any, res: any) {
   res.setHeader('Cache-Control', 'no-store');
 
@@ -217,8 +260,7 @@ export default async function handler(req: any, res: any) {
       candidates
     )} Return matches with itemId, confidenceScore (0-100), and matchReason (max 2 sentences).`;
 
-    const response = await getGeminiClient().models.generateContent({
-      model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
+    const response = await generateWithFallback({
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
@@ -262,8 +304,11 @@ export default async function handler(req: any, res: any) {
       : [];
 
     return res.status(200).json({ matches });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error in AI matchmaker:', error);
+    if (error?.status === 503 || isRetryableGeminiError(error)) {
+      return res.status(503).json({ error: AI_BUSY_MESSAGE });
+    }
     return res.status(500).json({ error: 'Match reasoning failed.' });
   }
 }
