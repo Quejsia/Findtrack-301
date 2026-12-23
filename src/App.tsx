@@ -38,6 +38,7 @@ import {
 } from "./firebase";
 import ChatInterface, { ChatInboxList } from "./components/ChatInterface";
 import ItemDetail from "./components/ItemDetail";
+import Matchmaker from "./components/Matchmaker";
 import { Item, Claim, Category } from "./types";
 import { ClaimSubmissionForm } from "./components/claims/ClaimSubmissionForm";
 import { ClaimReviewView } from "./components/claims/ClaimReviewView";
@@ -2369,7 +2370,7 @@ export default function App() {
             {/* PANEL: HOME */}
             <section
               id="home"
-              className={`${activeTab === "home" ? "flex" : "hidden"} max-w-5xl mx-auto h-full flex-col`}
+              className={`${activeTab === "home" ? "flex" : "hidden"} max-w-5xl mx-auto w-full flex-col`}
             >
               <Home
                 items={items}
@@ -2490,8 +2491,13 @@ export default function App() {
                         reportDate={reportDate}
                         setReportDate={setReportDate}
                         reportImage={reportImage}
+                        reportImageFile={reportImageFile}
                         setReportImage={setReportImage}
                         setReportImageFile={setReportImageFile}
+                        reportTitle={reportTitle}
+                        setReportTitle={setReportTitle}
+                        reportLocation={reportLocation}
+                        setReportLocation={setReportLocation}
                       />
                     </div>
                     )}
@@ -2817,31 +2823,56 @@ export default function App() {
                           </div>
                         </div>
 
-                        {/* Gemini AI Matchmaker Card */}
-                        <div className="bg-surface-container-low rounded-xl p-4 sm:p-6 border border-primary-container relative overflow-hidden shadow-sm">
-                          <div className="absolute inset-0 opacity-20 pointer-events-none"></div>
-                          <div className="relative z-10 flex gap-4 items-start">
-                            <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-primary-container flex items-center justify-center text-on-primary-container shadow-inner">
-                              <Bot className="h-7 w-7" />
-                            </div>
-                            <div className="flex-1">
-                              <div className="flex items-center justify-between mb-1">
-                                <h3 className="text-[16px] font-headline-md font-semibold text-primary">
-                                  Gemini AI Matchmaker
-                                </h3>
-                                <button className="text-on-surface-variant hover:text-primary transition-colors">
-                                  <RefreshCw className="h-5 w-5" />
-                                </button>
-                              </div>
-                              <p className="text-[14px] font-body-md text-on-surface-variant leading-relaxed mb-3">
-                                Our AI is actively cross-referencing this report against recent {r.type === 'lost' ? 'Found' : 'Lost'} listings in the area.
-                              </p>
-                              <div className="flex items-center gap-2 text-primary text-[12px] font-bold animate-pulse">
-                                <Search className="h-4 w-4" /> Scanning local databases...
-                              </div>
-                            </div>
-                          </div>
-                        </div>
+                        {/* Gemini AI Matchmaker (owner's own active reports only) */}
+                        {isOwner && !r.claimed && (r as any).status !== 'resolved' && (
+                          <Matchmaker
+                            item={{
+                              id: r.id,
+                              userId: r.userId,
+                              type: r.type,
+                              title: r.title,
+                              description: r.desc || r.description || '',
+                              category: ((r as any).category || 'others') as Category,
+                              location: r.location || '',
+                              status: 'active',
+                              imageUrl: r.imageUrl || r.image,
+                              contactName: (r as any).contactName || '',
+                              contactInfo: (r as any).contactInfo || '',
+                              date: (r as any).date || '',
+                              createdAt: r.createdAt ? String(r.createdAt) : '',
+                              updatedAt: (r as any).updatedAt ? String((r as any).updatedAt) : '',
+                              securityQuestion: (r as any).securityQuestion,
+                            }}
+                            allOppositeItems={items
+                              .filter((candidate) =>
+                                candidate.id !== r.id &&
+                                candidate.type !== r.type &&
+                                !candidate.claimed &&
+                                (candidate as any).status !== 'resolved'
+                              )
+                              .slice(0, 100)
+                              .map((candidate) => ({
+                                id: candidate.id,
+                                userId: candidate.userId,
+                                type: candidate.type,
+                                title: candidate.title,
+                                description: candidate.desc || candidate.description || '',
+                                category: ((candidate as any).category || 'others') as Category,
+                                location: candidate.location || '',
+                                status: 'active' as const,
+                                imageUrl: candidate.imageUrl || candidate.image,
+                                contactName: (candidate as any).contactName || '',
+                                contactInfo: (candidate as any).contactInfo || '',
+                                date: (candidate as any).date || '',
+                                createdAt: candidate.createdAt ? String(candidate.createdAt) : '',
+                                updatedAt: (candidate as any).updatedAt ? String((candidate as any).updatedAt) : '',
+                              }))}
+                            onResolveItem={async (itemId) => {
+                              await claimItem(itemId);
+                            }}
+                            userUid={user?.uid}
+                          />
+                        )}
                       </div>
 
                       {/* Right Column (Details & Contact) */}
@@ -4102,7 +4133,7 @@ export default function App() {
                 <div className="bg-surface-container-lowest p-5 rounded-xl border border-outline-variant/50 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">{t('generated.string_309', 'Active Found Reports')}</span>
-                    <span className="p-2 rounded-xl bg-sky-50 text-primary">
+                    <span className="p-2 rounded-xl bg-teal-50 text-primary">
                       <Search className="h-4 w-4" />
                     </span>
                   </div>

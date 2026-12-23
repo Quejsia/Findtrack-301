@@ -23,7 +23,7 @@ export default function Header({ user, loadingAuth, onOpenNewItemModal, onOpenAu
           
           {/* Left Brand Area (Custom original style.css layout & branding logo tags) */}
             <div className="flex items-center space-x-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white shadow-md shadow-indigo-100">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-teal-700 to-teal-500 text-white shadow-md shadow-teal-100">
                 <Radio className="h-6 w-6 animate-pulse" />
               </div>
               <div className="text-left">

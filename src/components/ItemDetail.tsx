@@ -268,7 +268,7 @@ export default function ItemDetail({
             
             {/* ITEM SUMMARY CARD */}
             <div className="bg-surface-container-lowest rounded-xl p-5 border border-outline-variant shadow-sm border-l-4 border-l-teal-500 hover:shadow-md transition">
-              <span className="text-[11px] font-extrabold text-sky-600 uppercase tracking-widest block mb-1.5 flex items-center gap-1.5"><Tag className="h-4 w-4" /> Current Claim Item</span>
+              <span className="text-[11px] font-extrabold text-teal-600 uppercase tracking-widest block mb-1.5 flex items-center gap-1.5"><Tag className="h-4 w-4" /> Current Claim Item</span>
               <h4 className="text-xl font-black text-on-surface">{item?.title || 'Unknown Item'}</h4>
               <p className="text-sm font-medium text-on-surface-variant mt-1">{item?.location || 'Unknown Location'} · {formattedDate || 'Unknown Date'}</p>
             </div>
@@ -280,12 +280,12 @@ export default function ItemDetail({
                   VERIFICATION QUESTION
                 </label>
                 {item?.securityQuestion && item.securityQuestion.trim() ? (
-                  <div className="w-full mt-2 p-4 border-2 border-sky-500 rounded-md bg-[#fefce8] text-black shadow-sm">
+                  <div className="w-full mt-2 p-4 border-2 border-teal-500 rounded-md bg-[#fefce8] text-black shadow-sm">
                     <p className="font-bold text-sm mb-2 text-[#854d0e] uppercase tracking-wide"><Key className="h-4 w-4 inline mr-1" /> OWNER'S SECRET QUESTION</p>
                     <p className="italic text-[#713f12] text-lg font-medium tracking-tight">e.g. "{item?.securityQuestion}"</p>
                   </div>
                 ) : (
-                  <div className="w-full mt-2 p-4 border-2 border-sky-500 rounded-md bg-surface-container-lowest text-black cursor-default select-text font-medium shadow-sm">
+                  <div className="w-full mt-2 p-4 border-2 border-teal-500 rounded-md bg-surface-container-lowest text-black cursor-default select-text font-medium shadow-sm">
                     <p className="text-lg text-on-surface leading-relaxed font-semibold">How can we verify that this is your item? Describe it in detail.</p>
                   </div>
                 )}
@@ -303,7 +303,7 @@ export default function ItemDetail({
                   if (error) setError(''); 
                 }}
                 placeholder="Provide your exact verification answer or physical proof details here..."
-                className="w-full px-4 py-4 border-2 border-sky-500 rounded-md bg-surface-container-lowest text-on-surface focus:outline-none focus:ring-4 focus:ring-sky-500/20 text-base md:text-lg min-h-40 shadow-inner font-medium placeholder-slate-400"
+                className="w-full px-4 py-4 border-2 border-teal-500 rounded-md bg-surface-container-lowest text-on-surface focus:outline-none focus:ring-4 focus:ring-teal-500/20 text-base md:text-lg min-h-40 shadow-inner font-medium placeholder-slate-400"
               />
               {error && <p className="text-sm font-bold text-error mt-2 animate-pulse">{error}</p>}
               <p className="text-xs text-primary italic mt-2 font-medium">
@@ -313,7 +313,7 @@ export default function ItemDetail({
 
             {/* TIPS CARD */}
             <div className="mt-5 p-5 border-2 border-teal-600/30 rounded-md bg-primary-container/20/50 space-y-2 shadow-sm">
-              <span className="text-sm font-bold text-sky-800 uppercase tracking-widest block mb-2 flex items-center gap-2">
+              <span className="text-sm font-bold text-teal-800 uppercase tracking-widest block mb-2 flex items-center gap-2">
                 <Lightbulb className="h-5 w-5 text-tertiary-container" /> Tips for a strong claim
               </span>
               <p className="text-sm text-on-surface leading-relaxed font-medium pb-1">• State items inside (e.g. specific cards, quantity of cash, etc.)</p>
@@ -337,7 +337,7 @@ export default function ItemDetail({
               <button
                 type="button"
                 onClick={() => setClaimView(false)}
-                className="px-6 py-4 border-2 border-sky-500 rounded-md text-primary bg-surface-container-lowest text-base font-bold transition shadow-sm hover:bg-surface-container active:scale-95"
+                className="px-6 py-4 border-2 border-teal-500 rounded-md text-primary bg-surface-container-lowest text-base font-bold transition shadow-sm hover:bg-surface-container active:scale-95"
               >
                     {t('generated.string_511')} {/* Close/Cancel */}
                   </button>
@@ -993,7 +993,7 @@ function ChatView({ chatId, itemId, currentUserUid, itemTitle, otherUserId, repo
                 <div className="max-w-[80%] flex flex-col space-y-1">
                   <div className={`px-4 py-2.5 rounded-md text-xs font-sans shadow-sm break-words ${
                     isMe 
-                      ? 'bg-gradient-to-tr from-teal-800 to-indigo-900 text-white' 
+                      ? 'bg-gradient-to-tr from-teal-700 to-teal-500 text-white' 
                       : 'bg-surface-container-lowest border border-outline-variant text-on-surface'
                   }`}>
                     {msg.text}
@@ -1021,7 +1021,7 @@ function ChatView({ chatId, itemId, currentUserUid, itemTitle, otherUserId, repo
         <button
           type="submit"
           disabled={!inputText.trim() || sending}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-gradient-to-tr from-teal-850 to-indigo-950 text-white shadow-md transition-all active:scale-95 duration-150 disabled:opacity-50 cursor-pointer"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-gradient-to-tr from-teal-700 to-teal-500 text-white shadow-md transition-all active:scale-95 duration-150 disabled:opacity-50 cursor-pointer"
         >
           {sending ? (
             <Loader2 className="h-4 w-4 animate-spin" />

@@ -190,7 +190,7 @@ export default function ChatInterface({
         id="chat-system-overlay"
       >
         {/* Chat Header */}
-        <div className="flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-teal-600 to-cyan-500 shadow-md flex-shrink-0">
+        <div className="flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-teal-600 to-teal-700 shadow-md flex-shrink-0">
           <button
             onClick={onClose}
             className="text-white font-bold text-lg leading-none p-1 cursor-pointer"
@@ -199,7 +199,7 @@ export default function ChatInterface({
           </button>
           <div className="flex flex-col">
             <span className="text-white font-semibold text-sm">{reporterName || t('chat.title', 'Chat')}</span>
-            <span className="text-cyan-100 text-xs">{t('chat.secureHandoffMessaging', 'Secure Handoff Messaging')}</span>
+            <span className="text-teal-100 text-xs">{t('chat.secureHandoffMessaging', 'Secure Handoff Messaging')}</span>
           </div>
         </div>
 
@@ -235,7 +235,7 @@ export default function ChatInterface({
                     <div 
                       className={`px-4 py-2.5 rounded-xl text-xs font-sans shadow-xs break-words ${
                         isMe 
-                          ? 'bg-primary-container/10 text-white rounded-tr-none' 
+                          ? 'bg-teal-600 text-white rounded-tr-none' 
                           : 'bg-surface-container-lowest border border-outline-variant text-on-surface rounded-tl-none'
                       }`}
                     >

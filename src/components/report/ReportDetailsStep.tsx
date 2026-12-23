@@ -1,7 +1,73 @@
-import React from 'react';
-import { Camera, Calendar, Palette, Tag } from 'lucide-react';
+import React, { useState } from 'react';
+import { Camera, Calendar, Palette, Tag, Sparkles, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { Category } from '../../types';
 import { useTranslation } from 'react-i18next';
+import { auth } from '../../firebase';
+
+const VALID_CATEGORIES: Category[] = [
+  'electronics',
+  'keys',
+  'wallet',
+  'documents',
+  'clothing',
+  'jewelry',
+  'bags',
+  'others',
+];
+
+const MAX_BASE64_LENGTH = 1_500_000;
+
+async function encodeImageScaled(
+  img: HTMLImageElement,
+  maxDim: number,
+  quality: number
+): Promise<string> {
+  const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+  const width = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+  const height = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Could not prepare image for AI analysis.');
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(img, 0, 0, width, height);
+  const dataUrl = canvas.toDataURL('image/jpeg', quality);
+  const marker = 'base64,';
+  const idx = dataUrl.indexOf(marker);
+  if (idx === -1) {
+    throw new Error('Could not encode image.');
+  }
+  return dataUrl.slice(idx + marker.length);
+}
+
+async function shrinkImageForAI(source: File | string): Promise<{ imageBase64: string; mimeType: 'image/jpeg' }> {
+  const isFile = typeof source !== 'string';
+  const srcUrl = isFile ? URL.createObjectURL(source) : source;
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Could not read the selected image. Try a JPG, PNG, or WEBP file.'));
+      el.src = srcUrl;
+    });
+    let base64 = await encodeImageScaled(img, 1024, 0.78);
+    if (base64.length > MAX_BASE64_LENGTH) {
+      base64 = await encodeImageScaled(img, 800, 0.65);
+    }
+    if (base64.length > MAX_BASE64_LENGTH) {
+      throw new Error('Image is still too large after shrinking. Please pick a smaller photo.');
+    }
+    return { imageBase64: base64, mimeType: 'image/jpeg' };
+  } finally {
+    if (isFile) {
+      URL.revokeObjectURL(srcUrl);
+    }
+  }
+}
 
 interface Props {
   reportType: "lost" | "found";
@@ -14,8 +80,13 @@ interface Props {
   reportDate: string;
   setReportDate: (d: string) => void;
   reportImage: string;
+  reportImageFile: File | null;
   setReportImageFile: (file: File | null) => void;
   setReportImage: (img: string) => void;
+  reportTitle: string;
+  setReportTitle: (t: string) => void;
+  reportLocation: string;
+  setReportLocation: (l: string) => void;
 }
 
 export const ReportDetailsStep: React.FC<Props> = ({
@@ -29,10 +100,18 @@ export const ReportDetailsStep: React.FC<Props> = ({
   reportDate,
   setReportDate,
   reportImage,
+  reportImageFile,
   setReportImageFile,
   setReportImage,
+  reportTitle,
+  setReportTitle,
+  reportLocation,
+  setReportLocation,
 }) => {
   const { t } = useTranslation();
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiSuccess, setAiSuccess] = useState<string | null>(null);
   
   const categories: { value: Category; label: string }[] = [
     { value: 'electronics', label: 'Electronics' },
@@ -44,6 +123,70 @@ export const ReportDetailsStep: React.FC<Props> = ({
     { value: 'bags', label: 'Bags' },
     { value: 'others', label: 'Others' },
   ];
+
+  const handleAnalyzePhoto = async () => {
+    if (!reportImage && !reportImageFile) return;
+    setAiError(null);
+    setAiSuccess(null);
+
+    if (!auth.currentUser) {
+      setAiError('Please sign in to use AI photo scan.');
+      return;
+    }
+
+    setAiLoading(true);
+    try {
+      const { imageBase64, mimeType } = await shrinkImageForAI(reportImageFile || reportImage);
+      const token = await auth.currentUser.getIdToken();
+      const response = await fetch('/api/analyze-image', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ imageBase64, mimeType }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data?.error || 'Could not analyze this photo. Please try again or fill in details manually.');
+      }
+
+      const filled: string[] = [];
+      if (!reportTitle.trim() && typeof data.title === 'string' && data.title.trim()) {
+        setReportTitle(data.title.trim());
+        filled.push('Title');
+      }
+      if (
+        reportCategory === 'others' &&
+        typeof data.category === 'string' &&
+        VALID_CATEGORIES.includes(data.category as Category) &&
+        data.category !== 'others'
+      ) {
+        setReportCategory(data.category as Category);
+        filled.push('Category');
+      }
+      if (!reportDesc.trim() && typeof data.description === 'string' && data.description.trim()) {
+        setReportDesc(data.description.trim());
+        filled.push('Description');
+      }
+      if (!reportLocation.trim() && typeof data.suggestedLocation === 'string' && data.suggestedLocation.trim()) {
+        setReportLocation(data.suggestedLocation.trim());
+        filled.push('Location');
+      }
+
+      if (filled.length > 0) {
+        setAiSuccess(`Auto-filled empty fields: ${filled.join(', ')}. You can edit any field before submitting.`);
+      } else {
+        setAiSuccess('All suggested fields already have text — nothing was overwritten.');
+      }
+    } catch (err) {
+      console.error('AI photo scan failed:', err);
+      setAiError(err instanceof Error ? err.message : 'Failed to analyze image. Please fill in details manually.');
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -110,7 +253,7 @@ export const ReportDetailsStep: React.FC<Props> = ({
             </div>
           </div>
           
-          <div className="space-y-2">
+          <div className="space-y-3">
             <label className="block font-label-md font-bold text-on-surface flex items-center gap-2">
               <Camera className="h-4 w-4 text-on-surface-variant" /> Upload Image
             </label>
@@ -121,6 +264,8 @@ export const ReportDetailsStep: React.FC<Props> = ({
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) {
+                    setAiError(null);
+                    setAiSuccess(null);
                     setReportImageFile(file);
                     const reader = new FileReader();
                     reader.onload = (ev) => setReportImage(ev.target?.result as string);
@@ -146,6 +291,46 @@ export const ReportDetailsStep: React.FC<Props> = ({
                 </div>
               )}
             </div>
+
+            {reportImage && (
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleAnalyzePhoto}
+                  disabled={aiLoading}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-primary text-on-primary font-label-md font-bold text-sm hover:bg-primary-dim transition-colors shadow-sm disabled:opacity-60 cursor-pointer"
+                >
+                  {aiLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Scanning photo...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4" />
+                      Auto-fill with AI
+                    </>
+                  )}
+                </button>
+                <p className="text-xs text-on-surface-variant">
+                  Only empty fields will be filled (Category, Description, and Title/Location from Step 1).
+                </p>
+
+                {aiError && (
+                  <div role="alert" className="flex items-start gap-2 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-error" />
+                    <span>{aiError}</span>
+                  </div>
+                )}
+
+                {aiSuccess && (
+                  <div role="status" className="flex items-start gap-2 p-3 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 text-xs font-medium">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-primary" />
+                    <span>{aiSuccess}</span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

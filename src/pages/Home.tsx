@@ -75,7 +75,7 @@ export const Home: React.FC<HomeProps> = ({
   };
 
   return (
-    <div className="max-w-5xl mx-auto h-full flex flex-col">
+    <div className="max-w-5xl mx-auto w-full flex flex-col">
       <h1 className="text-3xl md:text-4xl font-bold text-on-surface mb-8 flex items-center gap-2">
         {t(getGreetingKey())}
       </h1>
@@ -93,11 +93,11 @@ export const Home: React.FC<HomeProps> = ({
       </StatGrid>
 
       {/* Content row */}
-      <div className="grid md:grid-cols-2 gap-6 mb-8 flex-1 min-h-[384px]">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6 items-stretch">
         {/* Recent Community Activity */}
-        <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-outline-variant/50 flex flex-col h-full">
+        <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-outline-variant/50 flex flex-col min-h-[240px]">
           <h2 className="text-xl font-bold text-on-surface mb-6">{t('dashboard.recentCommunityActivity')}</h2>
-          <div className="space-y-4 overflow-y-auto flex-1 pr-2">
+          <div className="space-y-4 overflow-y-auto max-h-[360px] pr-2">
             {items.slice(0, 6).map((r) => (
               <div key={r.id} className="text-sm border-b border-slate-50 pb-4 last:border-0">
                 <span className="font-semibold text-on-surface">{r.type === 'lost' ? t('dashboard.lost') : t('dashboard.found')} {r.title}</span> {r.location ? `${t('dashboard.in', 'in')} ${r.location}` : ''} - 
@@ -109,9 +109,9 @@ export const Home: React.FC<HomeProps> = ({
         </div>
         
         {/* Private Messages */}
-        <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-outline-variant/50 flex flex-col h-full">
+        <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-outline-variant/50 flex flex-col min-h-[240px]">
           <h2 className="text-xl font-bold text-on-surface mb-6">{t('dashboard.privateMessages')}</h2>
-          <div className="space-y-4 overflow-y-auto flex-1 pr-2 flex items-center justify-center flex-col text-on-surface-variant">
+          <div className="space-y-4 flex-1 flex items-center justify-center flex-col text-on-surface-variant py-6">
             <MessageSquare className="h-12 w-12 mb-3 text-slate-300" />
             <p className="text-sm font-medium">{t('dashboard.noMessagesYet')}</p>
             <p className="text-xs text-center mt-1">{t('dashboard.whenSomeoneContactsYouAboutYourReportedItemItWillAppearHere')}</p>
@@ -120,7 +120,7 @@ export const Home: React.FC<HomeProps> = ({
       </div>
 
       {/* Footer Banner */}
-      <div className="mt-auto bg-[#1A7B72] text-white text-center py-5 px-6 rounded-xl font-medium shadow-md">
+      <div className="w-full bg-primary text-white text-center py-5 px-6 rounded-xl font-medium shadow-md">
         {t('dashboard.everyRecoveredItemStrengthensTheCommunity')}
       </div>
     </div>
